@@ -2,11 +2,18 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Menu, Plus, X } from 'lucide-react';
+import { Menu, Plus, X, LogIn, UserPlus } from 'lucide-react';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { PostInput } from '@/components/PostInput';
 import { ImprovementOption } from '@/lib/types';
 import { defaultImprovementOptions } from '@/lib/defaultOptions';
+import {
+  SignInButton,
+  SignUpButton,
+  SignedIn,
+  SignedOut,
+  UserButton,
+} from '@clerk/nextjs';
 
 export default function Home() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -115,20 +122,41 @@ export default function Home() {
       {/* Main Post Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar with Menu Toggle */}
-        <div className="border-b bg-background p-2 flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            className="h-10 w-10"
-          >
-            {isSidebarOpen ? (
-              <X className="h-5 w-5" />
-            ) : (
-              <Menu className="h-5 w-5" />
-            )}
-          </Button>
-          <h1 className="text-lg font-semibold">Poster AI</h1>
+        <div className="border-b bg-background p-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+              className="h-10 w-10"
+            >
+              {isSidebarOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+            </Button>
+            <h1 className="text-lg font-semibold">Poster AI</h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <SignedOut>
+              <SignInButton>
+                <Button variant="outline" size="sm" className="gap-2">
+                  <LogIn className="h-3.5 w-3.5" />
+                  Sign In
+                </Button>
+              </SignInButton>
+              <SignUpButton>
+                <Button variant="default" size="sm" className="gap-2">
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Sign Up
+                </Button>
+              </SignUpButton>
+            </SignedOut>
+            <SignedIn>
+              <UserButton />
+            </SignedIn>
+          </div>
         </div>
 
         {/* Posts Area */}
