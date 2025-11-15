@@ -119,7 +119,7 @@ An AI-powered social media post correction tool that takes your draft text or vo
 ## 🏗️ Technical Implementation Phases
 
 ### Phase 1: Foundation (Weeks 1-4)
-- [x] Basic UI with ChatGPT-style interface
+- [x] Basic UI with Poster AI-style interface
 - [x] Sidebar navigation
 - [x] Input area with voice recording button
 - [ ] Platform selection dropdown

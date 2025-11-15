@@ -33,7 +33,7 @@
 ## 📝 Current Sprint Tasks
 
 ### In Progress
-- [x] ChatGPT-style sidebar with collapsible menu
+- [x] Poster AI-style sidebar with collapsible menu
 - [x] Main input textarea with auto-resize
 - [x] Voice recording button with visual feedback
 - [x] Send button with disabled state
@@ -51,7 +51,7 @@
 - Should we add a "Copy to Clipboard" button?
 - Consider adding post preview for different platforms
 - Explore using Web Speech API for voice recording
-- Add keyboard shortcuts (Cmd+Enter to send, Cmd+K for new chat)
+- Add keyboard shortcuts (Cmd+Enter to send, Cmd+K for new post)
 - Character count display with platform-specific warnings
 - Save posts to local storage before sending
 - Add export functionality (JSON, CSV, PDF)

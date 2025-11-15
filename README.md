@@ -27,7 +27,7 @@ Poster-AI is designed for content creators, influencers, politicians, and busine
 5. **Review**: Get your corrected, platform-ready post
 
 ### Interface Features (Available Now)
-- 🎨 **ChatGPT-Style Interface** - Clean, intuitive UI with collapsible sidebar
+- 🎨 **Poster AI-Style Interface** - Clean, intuitive UI with collapsible sidebar
 - 🎤 **Voice Recording Button** - Record audio for transcription
 - 📝 **Text Input Area** - Type your draft post
 - 📤 **Send Button** - Submit for AI correction
