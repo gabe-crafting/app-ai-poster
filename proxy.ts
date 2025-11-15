@@ -1,8 +1,18 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
+import { NextResponse } from 'next/server'
 
 const isProtectedRoute = createRouteMatcher(['/app(.*)']);
 
 export default clerkMiddleware(async (auth, request) => {
+  const { userId } = await auth();
+  const { pathname } = request.nextUrl;
+
+  // If user is signed in and tries to access root, redirect to /app
+  if (userId && pathname === '/') {
+    return NextResponse.redirect(new URL('/app', request.url));
+  }
+
+  // Protect /app routes
   if (isProtectedRoute(request)) {
     await auth.protect();
   }

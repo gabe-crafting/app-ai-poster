@@ -1,26 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { LogIn, UserPlus, Sparkles, Zap, Shield } from 'lucide-react';
-import { SignInButton, SignUpButton, useAuth } from '@clerk/nextjs';
+import { SignInButton, SignUpButton } from '@clerk/nextjs';
 
 export default function LandingPage() {
-  const { isSignedIn } = useAuth();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (isSignedIn) {
-      router.push('/app');
-    }
-  }, [isSignedIn, router]);
-
-  // Show nothing while checking or redirecting
-  if (isSignedIn) {
-    return null;
-  }
-
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
