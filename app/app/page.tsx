@@ -1,15 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Menu, Plus, X } from 'lucide-react';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { PostInput } from '@/components/PostInput';
 import { ImprovementOption } from '@/lib/types';
-import { defaultImprovementOptions } from '@/lib/defaultOptions';
 import { UserButton, useAuth } from '@clerk/nextjs';
-import { useMutation } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
+import type { Doc, Id } from '../../convex/_generated/dataModel';
 
 export default function AppPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -21,9 +21,17 @@ export default function AppPage() {
   const [selectedLanguage, setSelectedLanguage] = useState('english');
   const [limitPost, setLimitPost] = useState(false);
   const [characterLimit, setCharacterLimit] = useState(280);
-  const [improvementOptions, setImprovementOptions] = useState<ImprovementOption[]>(
-    defaultImprovementOptions
-  );
+  // Load options from server
+  const serverOptions = useQuery(api.improvementOptions.listForUser);
+  const improvementOptions = useMemo<ImprovementOption[]>(() => {
+    const list = serverOptions ?? [];
+    return list.map((o: Doc<'improvementOptions'>) => ({
+      id: o._id as string,
+      title: o.title,
+      enabled: o.enabled,
+      instruction: o.instruction,
+    }));
+  }, [serverOptions]);
 
   // Call server to ensure defaults exist for current user
   const ensureDefaults = useMutation(api.improvementOptions.ensureDefaultsForUser);
@@ -34,24 +42,32 @@ export default function AppPage() {
     ensureDefaults({}).catch(() => {});
   }, [ensureDefaults, isLoaded, isSignedIn]);
 
+  // Mutations
+  const setEnabledMutation = useMutation(api.improvementOptions.setEnabled);
+  const updateMutation = useMutation(api.improvementOptions.update);
+  const deleteMutation = useMutation(api.improvementOptions.remove);
+  const addCustomMutation = useMutation(api.improvementOptions.addCustom);
+
   const updateOption = (id: string, updates: Partial<ImprovementOption>) => {
-    setImprovementOptions((prev) =>
-      prev.map((opt) => (opt.id === id ? { ...opt, ...updates } : opt))
-    );
+    if (typeof updates.enabled === 'boolean' && Object.keys(updates).length === 1) {
+      setEnabledMutation({ id: id as Id<'improvementOptions'>, enabled: updates.enabled }).catch(() => {});
+      return;
+    }
+    if (updates.title !== undefined && updates.instruction !== undefined) {
+      updateMutation({
+        id: id as Id<'improvementOptions'>,
+        title: updates.title,
+        instruction: updates.instruction,
+      }).catch(() => {});
+    }
   };
 
   const addCustomOption = (title: string, instruction: string) => {
-    const newOption: ImprovementOption = {
-      id: `custom-${Date.now()}`,
-      title,
-      enabled: true,
-      instruction,
-    };
-    setImprovementOptions((prev) => [...prev, newOption]);
+    addCustomMutation({ title, instruction }).catch(() => {});
   };
 
   const deleteOption = (id: string) => {
-    setImprovementOptions((prev) => prev.filter((opt) => opt.id !== id));
+    deleteMutation({ id: id as Id<'improvementOptions'> }).catch(() => {});
   };
 
   const handleSubmit = (e: React.FormEvent) => {
