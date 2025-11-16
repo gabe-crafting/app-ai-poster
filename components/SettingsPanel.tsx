@@ -290,7 +290,10 @@ export function SettingsPanel({
                   variant="ghost"
                   size="icon"
                   className="h-6 w-6"
-                  onClick={() => deleteOption(option.id)}
+                  onClick={() => {
+                    const ok = window.confirm('Delete this improvement option?');
+                    if (ok) deleteOption(option.id);
+                  }}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
