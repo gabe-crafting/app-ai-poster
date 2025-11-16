@@ -1,13 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Menu, Plus, X } from 'lucide-react';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { PostInput } from '@/components/PostInput';
 import { ImprovementOption } from '@/lib/types';
 import { defaultImprovementOptions } from '@/lib/defaultOptions';
-import { UserButton } from '@clerk/nextjs';
+import { UserButton, useAuth } from '@clerk/nextjs';
+import { useMutation } from 'convex/react';
+import { api } from '../../convex/_generated/api';
 
 export default function AppPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -22,6 +24,15 @@ export default function AppPage() {
   const [improvementOptions, setImprovementOptions] = useState<ImprovementOption[]>(
     defaultImprovementOptions
   );
+
+  // Call server to ensure defaults exist for current user
+  const ensureDefaults = useMutation(api.improvementOptions.ensureDefaultsForUser);
+  const { isLoaded, isSignedIn } = useAuth();
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) return;
+    // Fire-and-forget; errors are non-fatal to local UI
+    ensureDefaults({}).catch(() => {});
+  }, [ensureDefaults, isLoaded, isSignedIn]);
 
   const updateOption = (id: string, updates: Partial<ImprovementOption>) => {
     setImprovementOptions((prev) =>

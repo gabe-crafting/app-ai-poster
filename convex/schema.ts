@@ -5,8 +5,14 @@ export default defineSchema({
   // Other tables here...
 
   improvementOptions: defineTable({
-    improvement: v.optional(v.string()),
-    title: v.optional(v.string()),
-    userId: v.optional(v.string()),
-  }).index("by_userId", ["userId"]),
+    // Display title
+    title: v.string(),
+    // Instruction/prompt sent to the model
+    instruction: v.string(),
+    // Whether the option is enabled for the user
+    enabled: v.boolean(),
+    // Clerk user id
+    userId: v.string(),
+  })
+    .index("by_userId", ["userId"]),
 });
