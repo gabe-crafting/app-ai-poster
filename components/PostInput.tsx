@@ -11,6 +11,7 @@ interface PostInputProps {
   isRecording: boolean;
   setIsRecording: (value: boolean) => void;
   onSubmit: (e: React.FormEvent) => void;
+  isLoading?: boolean;
 }
 
 export function PostInput({
@@ -19,6 +20,7 @@ export function PostInput({
   isRecording,
   setIsRecording,
   onSubmit,
+  isLoading = false,
 }: PostInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -70,13 +72,13 @@ export function PostInput({
               <Button
                 type="submit"
                 size="icon"
-                disabled={!message.trim()}
+                disabled={!message.trim() || isLoading}
                 className="h-[52px] w-[52px] shrink-0"
               >
                 <Send className="h-5 w-5" />
               </Button>
               <span className="text-xs text-muted-foreground">
-                Send
+                {isLoading ? 'Sending' : 'Send'}
               </span>
             </div>
 

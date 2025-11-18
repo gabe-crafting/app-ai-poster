@@ -35,9 +35,7 @@ export const generatePost = action({
       .join("\n");
 
     const system = [
-      "You are an assistant that improves and drafts social media posts.",
-      "Apply the user's selected improvement options faithfully.",
-      "Prefer concise, direct, and engaging wording suitable for social media.",
+      "The output should be only the improvement version of the user's post. Don't include any other text or explanation."
     ].join("\n");
 
     const user = [

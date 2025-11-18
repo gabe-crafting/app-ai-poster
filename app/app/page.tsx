@@ -15,6 +15,7 @@ export default function AppPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [message, setMessage] = useState('');
   const [isRecording, setIsRecording] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [responses, setResponses] = useState<Array<{ id: string; content: string }>>([]);
 
   // Settings state
@@ -78,9 +79,10 @@ export default function AppPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (message.trim()) {
+    if (message.trim() && !isLoading) {
       const enabledOptions = improvementOptions.filter((opt) => opt.enabled);
 
+      setIsLoading(true);
       try {
         const result = await generatePost({
           text: message,
@@ -104,6 +106,7 @@ export default function AppPage() {
         ]);
       } finally {
         setMessage('');
+        setIsLoading(false);
       }
     }
   };
@@ -216,6 +219,7 @@ export default function AppPage() {
           isRecording={isRecording}
           setIsRecording={setIsRecording}
           onSubmit={handleSubmit}
+          isLoading={isLoading}
         />
       </div>
     </div>
