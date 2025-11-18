@@ -1,26 +1,30 @@
 'use client';
 
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, Dispatch, SetStateAction } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Mic, MicOff, Send } from 'lucide-react';
 
 interface PostInputProps {
   message: string;
-  setMessage: (value: string) => void;
+  setMessage: Dispatch<SetStateAction<string>>;
   isRecording: boolean;
-  setIsRecording: (value: boolean) => void;
+  onStartRecording: () => void;
+  onStopRecording: () => void;
   onSubmit: (e: React.FormEvent) => void;
   isLoading?: boolean;
+  isVoiceProcessing?: boolean;
 }
 
 export function PostInput({
   message,
   setMessage,
   isRecording,
-  setIsRecording,
+  onStartRecording,
+  onStopRecording,
   onSubmit,
   isLoading = false,
+  isVoiceProcessing = false,
 }: PostInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -33,12 +37,10 @@ export function PostInput({
   }, [message]);
 
   const handleMicToggle = () => {
-    setIsRecording(!isRecording);
-    // TODO: Implement actual voice recording logic
-    if (!isRecording) {
-      console.log('Start recording...');
+    if (isRecording) {
+      onStopRecording();
     } else {
-      console.log('Stop recording...');
+      onStartRecording();
     }
   };
 
@@ -92,6 +94,7 @@ export function PostInput({
                 className={`h-[52px] w-[52px] shrink-0 relative ${
                   isRecording ? 'animate-pulse' : ''
                 }`}
+                disabled={isVoiceProcessing}
               >
                 {isRecording ? (
                   <>
@@ -107,7 +110,12 @@ export function PostInput({
                   Recording...
                 </span>
               )}
-              {!isRecording && (
+              {!isRecording && isVoiceProcessing && (
+                <span className="text-xs text-muted-foreground animate-pulse">
+                  Transcribing...
+                </span>
+              )}
+              {!isRecording && !isVoiceProcessing && (
                 <span className="text-xs text-muted-foreground">
                   Voice
                 </span>

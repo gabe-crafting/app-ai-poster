@@ -11,11 +11,11 @@ import { useAction, useMutation, useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import type { Doc, Id } from '../../convex/_generated/dataModel';
 import { ResponseCard } from '@/components/ResponseCard';
+import { useWhisperTranscription } from '@/hooks/useWhisperTranscription';
 
 export default function AppPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [message, setMessage] = useState('');
-  const [isRecording, setIsRecording] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [responses, setResponses] = useState<Array<{ id: string; content: string }>>([]);
   const [reiteratingId, setReiteratingId] = useState<string | null>(null);
@@ -110,6 +110,15 @@ export default function AppPage() {
       setReiteratingId(null);
     }
   };
+
+  const {
+    isRecording,
+    isProcessing: isVoiceProcessing,
+    startRecording,
+    stopRecording,
+  } = useWhisperTranscription({
+    onTranscription: (text) => setMessage(text),
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -245,9 +254,11 @@ export default function AppPage() {
           message={message}
           setMessage={setMessage}
           isRecording={isRecording}
-          setIsRecording={setIsRecording}
+          onStartRecording={startRecording}
+          onStopRecording={stopRecording}
           onSubmit={handleSubmit}
           isLoading={isLoading}
+          isVoiceProcessing={isVoiceProcessing}
         />
       </div>
     </div>
