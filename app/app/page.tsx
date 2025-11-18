@@ -18,9 +18,17 @@ export default function AppPage() {
   const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [reiteratingId, setReiteratingId] = useState<string | null>(null);
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   
-  // Load posts from database
-  const dbPosts = useQuery(api.posts.listForUser);
+  // Load conversations from database
+  const conversations = useQuery(api.conversations.listForUser);
+  
+  // Load posts for selected conversation
+  const dbPosts = useQuery(
+    api.posts.listForConversation,
+    selectedConversationId ? { conversationId: selectedConversationId as Id<'conversations'> } : "skip"
+  );
+  
   const messages = useMemo(() => {
     if (!dbPosts) return [];
     return dbPosts.map((post) => ({
@@ -29,6 +37,13 @@ export default function AppPage() {
       type: post.type as 'user' | 'ai',
     }));
   }, [dbPosts]);
+  
+  // Auto-select first conversation if available and none selected
+  useEffect(() => {
+    if (conversations && conversations.length > 0 && !selectedConversationId) {
+      setSelectedConversationId(conversations[0].id);
+    }
+  }, [conversations, selectedConversationId]);
 
   // Settings state
   const [selectedAgent, setSelectedAgent] = useState('chatgpt');
@@ -49,12 +64,17 @@ export default function AppPage() {
 
   // Call server to ensure defaults exist for current user
   const ensureDefaults = useMutation(api.improvementOptions.ensureDefaultsForUser);
+  const migrateOrphanedPosts = useMutation(api.posts.migrateUserOrphanedPosts);
   const { isLoaded, isSignedIn } = useAuth();
   useEffect(() => {
     if (!isLoaded || !isSignedIn) return;
     // Fire-and-forget; errors are non-fatal to local UI
     ensureDefaults({}).catch(() => {});
-  }, [ensureDefaults, isLoaded, isSignedIn]);
+    // Try to migrate orphaned posts on mount (fire and forget)
+    migrateOrphanedPosts({}).catch(() => {
+      // Ignore errors - migration might not be needed
+    });
+  }, [ensureDefaults, migrateOrphanedPosts, isLoaded, isSignedIn]);
 
   // Mutations
   const setEnabledMutation = useMutation(api.improvementOptions.setEnabled);
@@ -67,6 +87,11 @@ export default function AppPage() {
   const createPost = useMutation(api.posts.create);
   const updatePost = useMutation(api.posts.update);
   const deletePost = useMutation(api.posts.remove);
+  
+  // Conversation mutations
+  const createConversation = useMutation(api.conversations.create);
+  const deleteConversation = useMutation(api.conversations.remove);
+  const updateConversationTitle = useMutation(api.conversations.updateTitleFromFirstMessage);
 
   const updateOption = (id: string, updates: Partial<ImprovementOption>) => {
     if (typeof updates.enabled === 'boolean' && Object.keys(updates).length === 1) {
@@ -99,7 +124,7 @@ export default function AppPage() {
   };
 
   const reiterateResponse = async (id: string, text: string) => {
-    if (!text.trim()) return;
+    if (!text.trim() || !selectedConversationId) return;
     const enabledOptions = improvementOptions.filter((opt) => opt.enabled);
     setReiteratingId(id);
     try {
@@ -133,10 +158,32 @@ export default function AppPage() {
     onTranscription: (text) => setMessage(text),
   });
 
+  const handleNewConversation = async () => {
+    try {
+      const conversationId = await createConversation({});
+      setSelectedConversationId(conversationId as string);
+      setMessage('');
+    } catch (err) {
+      console.error('Error creating conversation:', err);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (message.trim() && !isLoading) {
       const userMessage = message.trim();
+      
+      // Create conversation if none selected
+      let conversationId = selectedConversationId;
+      if (!conversationId) {
+        try {
+          conversationId = (await createConversation({})) as string;
+          setSelectedConversationId(conversationId);
+        } catch (err) {
+          console.error('Error creating conversation:', err);
+          return;
+        }
+      }
 
       const enabledOptions = improvementOptions.filter((opt) => opt.enabled);
 
@@ -146,7 +193,13 @@ export default function AppPage() {
         await createPost({
           content: userMessage,
           type: 'user',
+          conversationId: conversationId as Id<'conversations'>,
         });
+        
+        // Update conversation title from first message
+        if (conversations && conversations.find(c => c.id === conversationId)?.title === "New Conversation") {
+          updateConversationTitle({ id: conversationId as Id<'conversations'>, firstMessage: userMessage }).catch(() => {});
+        }
 
         const result = await generatePost({
           text: userMessage,
@@ -164,6 +217,7 @@ export default function AppPage() {
         await createPost({
           content: result.content,
           type: 'ai',
+          conversationId: conversationId as Id<'conversations'>,
         });
       } catch (err) {
         console.error('Error creating post:', err);
@@ -172,6 +226,7 @@ export default function AppPage() {
           await createPost({
             content: 'Error generating response.',
             type: 'ai',
+            conversationId: conversationId as Id<'conversations'>,
           });
         } catch {
           // Ignore error saving error message
@@ -179,6 +234,29 @@ export default function AppPage() {
       } finally {
         setMessage('');
         setIsLoading(false);
+      }
+    }
+  };
+  
+  const handleDeleteConversation = async (id: string) => {
+    if (window.confirm('Delete this conversation? All messages will be lost.')) {
+      try {
+        await deleteConversation({ id: id as Id<'conversations'> });
+        if (selectedConversationId === id) {
+          // Select another conversation or clear selection
+          if (conversations && conversations.length > 1) {
+            const otherConv = conversations.find(c => c.id !== id);
+            if (otherConv) {
+              setSelectedConversationId(otherConv.id);
+            } else {
+              setSelectedConversationId(null);
+            }
+          } else {
+            setSelectedConversationId(null);
+          }
+        }
+      } catch (err) {
+        console.error('Error deleting conversation:', err);
       }
     }
   };
@@ -197,19 +275,50 @@ export default function AppPage() {
             <Button
               variant="outline"
               className="w-full justify-start gap-2"
-              onClick={() => {
-                console.log('New post');
-                // TODO: Implement new post logic
-              }}
+              onClick={handleNewConversation}
             >
               <Plus className="h-4 w-4" />
-              New post
+              New Conversation
             </Button>
           </div>
 
-          {/* Post History */}
-          <div className="flex-1 overflow-y-auto p-2">
-            {/* Post history will be populated here */}
+          {/* Conversation History */}
+          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+            {conversations && conversations.length > 0 ? (
+              conversations.map((conv) => (
+                <div
+                  key={conv.id}
+                  className={`group relative p-2 rounded-md cursor-pointer transition-colors ${
+                    selectedConversationId === conv.id
+                      ? 'bg-primary/10 border border-primary/20'
+                      : 'hover:bg-muted'
+                  }`}
+                  onClick={() => setSelectedConversationId(conv.id)}
+                >
+                  <div className="pr-8">
+                    <div className="text-sm font-medium truncate">{conv.title}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {new Date(conv.updatedAt).toLocaleDateString()}
+                    </div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteConversation(conv.id);
+                    }}
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+                </div>
+              ))
+            ) : (
+              <div className="text-sm text-muted-foreground text-center py-4">
+                No conversations yet
+              </div>
+            )}
           </div>
 
           {/* Settings Panel */}
@@ -257,7 +366,11 @@ export default function AppPage() {
         {/* Posts Area */}
         <div className="flex-1 overflow-y-auto p-4 min-h-0">
           <div className="max-w-3xl mx-auto">
-            {messages.length === 0 ? (
+            {!selectedConversationId ? (
+              <div className="flex items-center justify-center h-full text-muted-foreground">
+                <p>Select a conversation or create a new one to get started</p>
+              </div>
+            ) : messages.length === 0 ? (
               <div className="flex items-center justify-center h-full text-muted-foreground">
                 <p>Let&apos;s create a post...</p>
               </div>
@@ -267,8 +380,16 @@ export default function AppPage() {
                   msg.type === 'user' ? (
                     <div
                       key={msg.id}
-                      className="p-4 border-2 border-primary/30 rounded-md bg-primary/5 whitespace-pre-wrap"
+                      className="group relative p-4 border-2 border-primary/30 rounded-md bg-primary/5 whitespace-pre-wrap hover:bg-primary/10 transition-colors"
                     >
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8"
+                        onClick={() => deleteMessage(msg.id)}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
                       {msg.content}
                     </div>
                   ) : (

@@ -9,7 +9,9 @@
  */
 
 import type * as ai from "../ai.js";
+import type * as conversations from "../conversations.js";
 import type * as improvementOptions from "../improvementOptions.js";
+import type * as migrations from "../migrations.js";
 import type * as posts from "../posts.js";
 
 import type {
@@ -20,7 +22,9 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   ai: typeof ai;
+  conversations: typeof conversations;
   improvementOptions: typeof improvementOptions;
+  migrations: typeof migrations;
   posts: typeof posts;
 }>;
 
