@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Menu, Plus, X, Trash2 } from 'lucide-react';
+import { Menu, Plus, X } from 'lucide-react';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { PostInput } from '@/components/PostInput';
 import { ImprovementOption } from '@/lib/types';
@@ -10,6 +10,7 @@ import { UserButton, useAuth } from '@clerk/nextjs';
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import type { Doc, Id } from '../../convex/_generated/dataModel';
+import { ResponseCard } from '@/components/ResponseCard';
 
 export default function AppPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -17,6 +18,7 @@ export default function AppPage() {
   const [isRecording, setIsRecording] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [responses, setResponses] = useState<Array<{ id: string; content: string }>>([]);
+  const [reiteratingId, setReiteratingId] = useState<string | null>(null);
 
   // Settings state
   const [selectedAgent, setSelectedAgent] = useState('chatgpt');
@@ -75,6 +77,38 @@ export default function AppPage() {
 
   const deleteResponse = (id: string) => {
     setResponses((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  const updateResponse = (id: string, content: string) => {
+    setResponses((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, content } : r))
+    );
+  };
+
+  const reiterateResponse = async (id: string, text: string) => {
+    if (!text.trim()) return;
+    const enabledOptions = improvementOptions.filter((opt) => opt.enabled);
+    setReiteratingId(id);
+    try {
+      const result = await generatePost({
+        text,
+        agent: 'chatgpt',
+        language: selectedLanguage,
+        limitPost,
+        characterLimit: limitPost ? characterLimit : undefined,
+        improvementOptions: enabledOptions.map((opt) => ({
+          title: opt.title,
+          instruction: opt.instruction,
+        })),
+      });
+      updateResponse(id, result.content);
+      return result.content;
+    } catch {
+      updateResponse(id, 'Error generating response.');
+      return;
+    } finally {
+      setReiteratingId(null);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -192,20 +226,14 @@ export default function AppPage() {
             ) : (
               <div className="space-y-4">
                 {responses.map((r) => (
-                  <div
+                  <ResponseCard
                     key={r.id}
-                    className="group relative p-4 border rounded-md whitespace-pre-wrap hover:bg-muted/50 transition-colors"
-                  >
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8"
-                      onClick={() => deleteResponse(r.id)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                    {r.content}
-                  </div>
+                    response={r}
+                    onDelete={deleteResponse}
+                    onUpdate={updateResponse}
+                    onReiterate={reiterateResponse}
+                    isReiterating={reiteratingId === r.id}
+                  />
                 ))}
               </div>
             )}
