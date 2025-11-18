@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Menu, Plus, X } from 'lucide-react';
+import { Menu, Plus, X, Trash2 } from 'lucide-react';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { PostInput } from '@/components/PostInput';
 import { ImprovementOption } from '@/lib/types';
 import { UserButton, useAuth } from '@clerk/nextjs';
-import { useMutation, useQuery } from 'convex/react';
+import { useAction, useMutation, useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import type { Doc, Id } from '../../convex/_generated/dataModel';
 
@@ -15,6 +15,7 @@ export default function AppPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [message, setMessage] = useState('');
   const [isRecording, setIsRecording] = useState(false);
+  const [responses, setResponses] = useState<Array<{ id: string; content: string }>>([]);
 
   // Settings state
   const [selectedAgent, setSelectedAgent] = useState('chatgpt');
@@ -47,6 +48,7 @@ export default function AppPage() {
   const updateMutation = useMutation(api.improvementOptions.update);
   const deleteMutation = useMutation(api.improvementOptions.remove);
   const addCustomMutation = useMutation(api.improvementOptions.addCustom);
+  const generatePost = useAction(api.ai.generatePost);
 
   const updateOption = (id: string, updates: Partial<ImprovementOption>) => {
     if (typeof updates.enabled === 'boolean' && Object.keys(updates).length === 1) {
@@ -70,26 +72,39 @@ export default function AppPage() {
     deleteMutation({ id: id as Id<'improvementOptions'> }).catch(() => {});
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const deleteResponse = (id: string) => {
+    setResponses((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (message.trim()) {
       const enabledOptions = improvementOptions.filter((opt) => opt.enabled);
-      
-      console.log('Sending post:', {
-        text: message,
-        settings: {
+
+      try {
+        const result = await generatePost({
+          text: message,
           agent: selectedAgent,
           language: selectedLanguage,
           limitPost,
-          characterLimit: limitPost ? characterLimit : null,
+          characterLimit: limitPost ? characterLimit : undefined,
           improvementOptions: enabledOptions.map((opt) => ({
             title: opt.title,
             instruction: opt.instruction,
           })),
-        }
-      });
-      // TODO: Implement post sending logic with settings
-      setMessage('');
+        });
+        setResponses((prev) => [
+          { id: String(Date.now()), content: result.content },
+          ...prev,
+        ]);
+      } catch {
+        setResponses((prev) => [
+          { id: String(Date.now()), content: 'Error generating response.' },
+          ...prev,
+        ]);
+      } finally {
+        setMessage('');
+      }
     }
   };
 
@@ -167,10 +182,30 @@ export default function AppPage() {
         {/* Posts Area */}
         <div className="flex-1 overflow-y-auto p-4">
           <div className="max-w-3xl mx-auto">
-            {/* Posts will go here */}
-            <div className="flex items-center justify-center h-full text-muted-foreground">
-              <p>Let&apos;s create a post...</p>
-            </div>
+            {responses.length === 0 ? (
+              <div className="flex items-center justify-center h-full text-muted-foreground">
+                <p>Let&apos;s create a post...</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {responses.map((r) => (
+                  <div
+                    key={r.id}
+                    className="group relative p-4 border rounded-md whitespace-pre-wrap hover:bg-muted/50 transition-colors"
+                  >
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8"
+                      onClick={() => deleteResponse(r.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                    {r.content}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

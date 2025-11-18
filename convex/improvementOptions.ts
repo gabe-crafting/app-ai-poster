@@ -56,7 +56,7 @@ export const listForUser = query({
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
-      throw new Error("Unauthenticated");
+      return [];
     }
     const userId = identity.subject;
     return await ctx.db
