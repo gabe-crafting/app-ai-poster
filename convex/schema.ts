@@ -15,4 +15,17 @@ export default defineSchema({
     userId: v.string(),
   })
     .index("by_userId", ["userId"]),
+
+  posts: defineTable({
+    // Message content
+    content: v.string(),
+    // Type: 'user' or 'ai'
+    type: v.union(v.literal("user"), v.literal("ai")),
+    // Clerk user id
+    userId: v.string(),
+    // Timestamp for ordering
+    createdAt: v.number(),
+  })
+    .index("by_userId", ["userId"])
+    .index("by_userId_createdAt", ["userId", "createdAt"]),
 });

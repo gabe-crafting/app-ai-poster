@@ -17,8 +17,18 @@ export default function AppPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [messages, setMessages] = useState<Array<{ id: string; content: string; type: 'user' | 'ai' }>>([]);
   const [reiteratingId, setReiteratingId] = useState<string | null>(null);
+  
+  // Load posts from database
+  const dbPosts = useQuery(api.posts.listForUser);
+  const messages = useMemo(() => {
+    if (!dbPosts) return [];
+    return dbPosts.map((post) => ({
+      id: post.id,
+      content: post.content,
+      type: post.type as 'user' | 'ai',
+    }));
+  }, [dbPosts]);
 
   // Settings state
   const [selectedAgent, setSelectedAgent] = useState('chatgpt');
@@ -52,6 +62,11 @@ export default function AppPage() {
   const deleteMutation = useMutation(api.improvementOptions.remove);
   const addCustomMutation = useMutation(api.improvementOptions.addCustom);
   const generatePost = useAction(api.ai.generatePost);
+  
+  // Post mutations
+  const createPost = useMutation(api.posts.create);
+  const updatePost = useMutation(api.posts.update);
+  const deletePost = useMutation(api.posts.remove);
 
   const updateOption = (id: string, updates: Partial<ImprovementOption>) => {
     if (typeof updates.enabled === 'boolean' && Object.keys(updates).length === 1) {
@@ -76,13 +91,11 @@ export default function AppPage() {
   };
 
   const deleteMessage = (id: string) => {
-    setMessages((prev) => prev.filter((m) => m.id !== id));
+    deletePost({ id: id as Id<'posts'> }).catch(() => {});
   };
 
   const updateMessage = (id: string, content: string) => {
-    setMessages((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, content } : m))
-    );
+    updatePost({ id: id as Id<'posts'>, content }).catch(() => {});
   };
 
   const reiterateResponse = async (id: string, text: string) => {
@@ -124,18 +137,17 @@ export default function AppPage() {
     e.preventDefault();
     if (message.trim() && !isLoading) {
       const userMessage = message.trim();
-      const userMessageId = `user-${Date.now()}`;
-      
-      // Add user message first
-      setMessages((prev) => [
-        ...prev,
-        { id: userMessageId, content: userMessage, type: 'user' as const },
-      ]);
 
       const enabledOptions = improvementOptions.filter((opt) => opt.enabled);
 
       setIsLoading(true);
       try {
+        // Save user message to database
+        await createPost({
+          content: userMessage,
+          type: 'user',
+        });
+
         const result = await generatePost({
           text: userMessage,
           agent: selectedAgent,
@@ -147,16 +159,23 @@ export default function AppPage() {
             instruction: opt.instruction,
           })),
         });
-        // Add AI response after user message
-        setMessages((prev) => [
-          ...prev,
-          { id: `ai-${Date.now()}`, content: result.content, type: 'ai' as const },
-        ]);
-      } catch {
-        setMessages((prev) => [
-          ...prev,
-          { id: `ai-${Date.now()}`, content: 'Error generating response.', type: 'ai' as const },
-        ]);
+        
+        // Save AI response to database
+        await createPost({
+          content: result.content,
+          type: 'ai',
+        });
+      } catch (err) {
+        console.error('Error creating post:', err);
+        // Try to save error message
+        try {
+          await createPost({
+            content: 'Error generating response.',
+            type: 'ai',
+          });
+        } catch {
+          // Ignore error saving error message
+        }
       } finally {
         setMessage('');
         setIsLoading(false);
