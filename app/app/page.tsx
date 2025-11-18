@@ -17,7 +17,7 @@ export default function AppPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [responses, setResponses] = useState<Array<{ id: string; content: string }>>([]);
+  const [messages, setMessages] = useState<Array<{ id: string; content: string; type: 'user' | 'ai' }>>([]);
   const [reiteratingId, setReiteratingId] = useState<string | null>(null);
 
   // Settings state
@@ -75,13 +75,13 @@ export default function AppPage() {
     deleteMutation({ id: id as Id<'improvementOptions'> }).catch(() => {});
   };
 
-  const deleteResponse = (id: string) => {
-    setResponses((prev) => prev.filter((r) => r.id !== id));
+  const deleteMessage = (id: string) => {
+    setMessages((prev) => prev.filter((m) => m.id !== id));
   };
 
-  const updateResponse = (id: string, content: string) => {
-    setResponses((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, content } : r))
+  const updateMessage = (id: string, content: string) => {
+    setMessages((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, content } : m))
     );
   };
 
@@ -101,10 +101,10 @@ export default function AppPage() {
           instruction: opt.instruction,
         })),
       });
-      updateResponse(id, result.content);
+      updateMessage(id, result.content);
       return result.content;
     } catch {
-      updateResponse(id, 'Error generating response.');
+      updateMessage(id, 'Error generating response.');
       return;
     } finally {
       setReiteratingId(null);
@@ -123,12 +123,21 @@ export default function AppPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (message.trim() && !isLoading) {
+      const userMessage = message.trim();
+      const userMessageId = `user-${Date.now()}`;
+      
+      // Add user message first
+      setMessages((prev) => [
+        ...prev,
+        { id: userMessageId, content: userMessage, type: 'user' as const },
+      ]);
+
       const enabledOptions = improvementOptions.filter((opt) => opt.enabled);
 
       setIsLoading(true);
       try {
         const result = await generatePost({
-          text: message,
+          text: userMessage,
           agent: selectedAgent,
           language: selectedLanguage,
           limitPost,
@@ -138,14 +147,15 @@ export default function AppPage() {
             instruction: opt.instruction,
           })),
         });
-        setResponses((prev) => [
-          { id: String(Date.now()), content: result.content },
+        // Add AI response after user message
+        setMessages((prev) => [
           ...prev,
+          { id: `ai-${Date.now()}`, content: result.content, type: 'ai' as const },
         ]);
       } catch {
-        setResponses((prev) => [
-          { id: String(Date.now()), content: 'Error generating response.' },
+        setMessages((prev) => [
           ...prev,
+          { id: `ai-${Date.now()}`, content: 'Error generating response.', type: 'ai' as const },
         ]);
       } finally {
         setMessage('');
@@ -155,7 +165,7 @@ export default function AppPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex h-screen bg-background overflow-hidden">
       {/* Left Sidebar - Poster AI Style */}
       <div
         className={`${
@@ -202,9 +212,9 @@ export default function AppPage() {
       </div>
 
       {/* Main Post Area */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 h-screen">
         {/* Top Bar with Menu Toggle */}
-        <div className="border-b bg-background p-2 flex items-center justify-between gap-2">
+        <div className="border-b bg-background p-2 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2">
             <Button
               variant="ghost"
@@ -226,24 +236,33 @@ export default function AppPage() {
         </div>
 
         {/* Posts Area */}
-        <div className="flex-1 overflow-y-auto p-4">
+        <div className="flex-1 overflow-y-auto p-4 min-h-0">
           <div className="max-w-3xl mx-auto">
-            {responses.length === 0 ? (
+            {messages.length === 0 ? (
               <div className="flex items-center justify-center h-full text-muted-foreground">
                 <p>Let&apos;s create a post...</p>
               </div>
             ) : (
               <div className="space-y-4">
-                {responses.map((r) => (
-                  <ResponseCard
-                    key={r.id}
-                    response={r}
-                    onDelete={deleteResponse}
-                    onUpdate={updateResponse}
-                    onReiterate={reiterateResponse}
-                    isReiterating={reiteratingId === r.id}
-                  />
-                ))}
+                {messages.map((msg) =>
+                  msg.type === 'user' ? (
+                    <div
+                      key={msg.id}
+                      className="p-4 border-2 border-primary/30 rounded-md bg-primary/5 whitespace-pre-wrap"
+                    >
+                      {msg.content}
+                    </div>
+                  ) : (
+                    <ResponseCard
+                      key={msg.id}
+                      response={msg}
+                      onDelete={deleteMessage}
+                      onUpdate={updateMessage}
+                      onReiterate={reiterateResponse}
+                      isReiterating={reiteratingId === msg.id}
+                    />
+                  )
+                )}
               </div>
             )}
           </div>
