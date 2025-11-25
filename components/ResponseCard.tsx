@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Copy, Edit, RefreshCcw, Save, Trash2, Undo2, X } from 'lucide-react';
+import { useWhisperTranscription } from '@/hooks/useWhisperTranscription';
+import { Copy, Edit, Mic, RefreshCcw, Save, Square, Trash2, Undo2, X } from 'lucide-react';
 
 interface ResponseCardProps {
   response: {
@@ -28,6 +29,26 @@ export function ResponseCard({
   const lastSaved = response.content;
   const [copied, setCopied] = useState(false);
   const copyTimeoutRef = useRef<number | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const nextSelectionRef = useRef<{ start: number; end: number } | null>(null);
+
+  const { isRecording, isProcessing, startRecording, stopRecording } = useWhisperTranscription({
+    onTranscription: (text) => {
+      if (!text.trim()) return;
+      const textarea = textareaRef.current;
+      if (!textarea) {
+        setDraft((prev) => `${prev}${text}`);
+        return;
+      }
+      const start = textarea.selectionStart ?? draft.length;
+      const end = textarea.selectionEnd ?? draft.length;
+      nextSelectionRef.current = {
+        start: start + text.length,
+        end: start + text.length,
+      };
+      setDraft((prev) => `${prev.slice(0, start)}${text}${prev.slice(end)}`);
+    },
+  });
 
   const handleSave = () => {
     if (!draft.trim()) return;
@@ -74,12 +95,25 @@ export function ResponseCard({
     };
   }, []);
 
+  useEffect(() => {
+    if (!nextSelectionRef.current || !textareaRef.current) return;
+    const { start, end } = nextSelectionRef.current;
+    requestAnimationFrame(() => {
+      if (!textareaRef.current) return;
+      textareaRef.current.selectionStart = start;
+      textareaRef.current.selectionEnd = end;
+      textareaRef.current.focus();
+    });
+    nextSelectionRef.current = null;
+  }, [draft]);
+
   return (
     <div className="group flex border rounded-md overflow-hidden bg-background hover:bg-muted/30 transition-colors">
       <div className="flex-1 p-4 whitespace-pre-wrap">
         {isEditing ? (
           <>
             <Textarea
+              ref={textareaRef}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               className="min-h-[100px] mb-2"
@@ -106,6 +140,16 @@ export function ResponseCard({
               >
                 <Undo2 className="h-4 w-4" />
                 Revert
+              </Button>
+              <Button
+                size="sm"
+                variant={isRecording ? 'destructive' : 'outline'}
+                onClick={isRecording ? stopRecording : startRecording}
+                disabled={isProcessing}
+                className="gap-2"
+              >
+                {isRecording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                {isRecording ? 'Stop' : isProcessing ? 'Processing...' : 'Voice'}
               </Button>
               <Button size="sm" onClick={handleSave} disabled={!draft.trim()} className="gap-2">
                 <Save className="h-4 w-4" />
