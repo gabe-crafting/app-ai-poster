@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Copy, Edit, RefreshCcw, Save, Trash2, X } from 'lucide-react';
+import { Copy, Edit, RefreshCcw, Save, Trash2, Undo2, X } from 'lucide-react';
 
 interface ResponseCardProps {
   response: {
@@ -25,6 +25,7 @@ export function ResponseCard({
 }: ResponseCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(response.content);
+  const lastSaved = response.content;
   const [copied, setCopied] = useState(false);
   const copyTimeoutRef = useRef<number | null>(null);
 
@@ -39,7 +40,6 @@ export function ResponseCard({
     const updated = await onReiterate(response.id, draft.trim());
     if (updated) {
       setDraft(updated);
-      setIsEditing(false);
     }
   };
 
@@ -96,6 +96,16 @@ export function ResponseCard({
               <Button variant="outline" size="sm" onClick={handleCancel} className="gap-2">
                 <X className="h-4 w-4" />
                 Cancel
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setDraft(lastSaved)}
+                disabled={draft === lastSaved}
+                className="gap-2"
+              >
+                <Undo2 className="h-4 w-4" />
+                Revert
               </Button>
               <Button size="sm" onClick={handleSave} disabled={!draft.trim()} className="gap-2">
                 <Save className="h-4 w-4" />

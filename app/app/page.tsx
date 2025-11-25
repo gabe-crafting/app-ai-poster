@@ -139,11 +139,9 @@ export default function AppPage() {
           instruction: opt.instruction,
         })),
       });
-      updateMessage(id, result.content);
       return result.content;
     } catch {
-      updateMessage(id, 'Error generating response.');
-      return;
+      return 'Error generating response.';
     } finally {
       setReiteratingId(null);
     }
