@@ -1,0 +1,33 @@
+{
+  "brand": {
+    "name": "Poster AI"
+  },
+  "hero": {
+    "title": "Create and improve social media posts, messages, emails and other content.",
+    "subtitle": "A simple but powerful AI tool that will help you manage your prompts and generated content. Features are made for social media posts, but you can use it for other content generation like emails and articles.",
+    "primaryCta": "Get Started",
+    "secondaryCta": "Sign In"
+  },
+  "auth": {
+    "signIn": "Sign In",
+    "signUp": "Sign Up"
+  },
+  "features": [
+    {
+      "icon": "Sparkles",
+      "title": "AI-Powered",
+      "description": "Choose your favorite AI agent from our list."
+    },
+    {
+      "icon": "Zap",
+      "title": "Flexible interface",
+      "description": "You can edit the results on the fly and regenerate them as many times as you want. Use the integrated voice transcription to get rid of tiresome writing."
+    },
+    {
+      "icon": "Shield",
+      "title": "Customizable",
+      "description": "Save your prompts and use them later. You can also create your own prompts and use them to generate content."
+    }
+  ]
+}
+
