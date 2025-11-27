@@ -6,7 +6,7 @@ import { Menu, Plus, X } from 'lucide-react';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { PostInput } from '@/components/PostInput';
 import { ImprovementOption } from '@/lib/types';
-import { UserButton, useAuth } from '@clerk/nextjs';
+import { UserButton, useAuth, useUser } from '@clerk/nextjs';
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import type { Doc, Id } from '../../convex/_generated/dataModel';
@@ -75,6 +75,12 @@ export default function AppPage() {
   const ensureDefaults = useMutation(api.improvementOptions.ensureDefaultsForUser);
   const migrateOrphanedPosts = useMutation(api.posts.migrateUserOrphanedPosts);
   const { isLoaded, isSignedIn } = useAuth();
+  const { user } = useUser();
+  const userDisplayName =
+    user?.fullName ||
+    user?.username ||
+    user?.primaryEmailAddress?.emailAddress ||
+    'Account';
   useEffect(() => {
     if (!isLoaded || !isSignedIn) return;
     // Fire-and-forget; errors are non-fatal to local UI
@@ -270,77 +276,85 @@ export default function AppPage() {
 
   const sidebarContent = (
     <div className="flex h-full w-full flex-col bg-background">
-      {/* Sidebar Header */}
-      <div className="border-b p-2">
-        <Button
-          variant="outline"
-          className="w-full justify-start gap-2"
-          onClick={handleNewConversation}
-        >
-          <Plus className="h-4 w-4" />
-          New Conversation
-        </Button>
-      </div>
+      <div className="flex flex-1 flex-col overflow-hidden">
+        {/* Sidebar Header */}
+        <div className="border-b p-2">
+          <Button
+            variant="outline"
+            className="w-full justify-start gap-2"
+            onClick={handleNewConversation}
+          >
+            <Plus className="h-4 w-4" />
+            New Conversation
+          </Button>
+        </div>
 
-      {/* Conversation History */}
-      <div className="flex-1 space-y-1 overflow-y-auto p-2">
-        {conversations && conversations.length > 0 ? (
-          conversations.map((conv) => (
-            <div
-              key={conv.id}
-              className={`group relative cursor-pointer rounded-md p-2 transition-colors ${
-                selectedConversationId === conv.id
-                  ? 'border border-primary/20 bg-primary/10'
-                  : 'hover:bg-muted'
-              }`}
-              onClick={() => {
-                setSelectedConversationId(conv.id);
-                if (typeof window !== 'undefined' && window.innerWidth < 768) {
-                  setIsSidebarOpen(false);
-                }
-              }}
-            >
-              <div className="pr-8">
-                <div className="text-sm font-medium truncate">{conv.title}</div>
-                <div className="text-xs text-muted-foreground">
-                  {new Date(conv.updatedAt).toLocaleDateString()}
-                </div>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="absolute top-1 right-1 h-6 w-6 opacity-0 transition-opacity group-hover:opacity-100"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDeleteConversation(conv.id);
+        {/* Conversation History */}
+        <div className="flex-1 space-y-1 overflow-y-auto p-2">
+          {conversations && conversations.length > 0 ? (
+            conversations.map((conv) => (
+              <div
+                key={conv.id}
+                className={`group relative cursor-pointer rounded-md p-2 transition-colors ${
+                  selectedConversationId === conv.id
+                    ? 'border border-primary/20 bg-primary/10'
+                    : 'hover:bg-muted'
+                }`}
+                onClick={() => {
+                  setSelectedConversationId(conv.id);
+                  if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                    setIsSidebarOpen(false);
+                  }
                 }}
               >
-                <X className="h-3 w-3" />
-              </Button>
+                <div className="pr-8">
+                  <div className="text-sm font-medium truncate">{conv.title}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {new Date(conv.updatedAt).toLocaleDateString()}
+                  </div>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="absolute top-1 right-1 h-6 w-6 opacity-0 transition-opacity group-hover:opacity-100"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteConversation(conv.id);
+                  }}
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              </div>
+            ))
+          ) : (
+            <div className="py-4 text-center text-sm text-muted-foreground">
+              No conversations yet
             </div>
-          ))
-        ) : (
-          <div className="py-4 text-center text-sm text-muted-foreground">
-            No conversations yet
-          </div>
-        )}
-      </div>
+          )}
+        </div>
 
-      {/* Settings Panel */}
-      <SettingsPanel
-        selectedAgent={selectedAgent}
-        setSelectedAgent={setSelectedAgent}
-        selectedLanguage={selectedLanguage}
-        setSelectedLanguage={setSelectedLanguage}
-        limitPost={limitPost}
-        setLimitPost={setLimitPost}
-        characterLimit={characterLimit}
-        setCharacterLimit={setCharacterLimit}
-        improvementOptions={improvementOptions}
-        updateOption={updateOption}
-        addCustomOption={addCustomOption}
-        deleteOption={deleteOption}
-      />
+        {/* Settings Panel */}
+        <SettingsPanel
+          selectedAgent={selectedAgent}
+          setSelectedAgent={setSelectedAgent}
+          selectedLanguage={selectedLanguage}
+          setSelectedLanguage={setSelectedLanguage}
+          limitPost={limitPost}
+          setLimitPost={setLimitPost}
+          characterLimit={characterLimit}
+          setCharacterLimit={setCharacterLimit}
+          improvementOptions={improvementOptions}
+          updateOption={updateOption}
+          addCustomOption={addCustomOption}
+          deleteOption={deleteOption}
+        />
+      </div>
+      <div className="border-t bg-background p-3 sticky bottom-0">
+        <div className="flex items-center gap-3">
+          <UserButton />
+          <div className="flex-1 text-sm font-medium truncate">{userDisplayName}</div>
+        </div>
+      </div>
     </div>
   );
 
@@ -354,9 +368,9 @@ export default function AppPage() {
         />
       )}
       <div
-        className={`fixed inset-y-0 left-0 z-40 w-full bg-background transition-transform duration-300 ease-in-out md:hidden ${
+        className={`fixed inset-y-0 left-0 z-40 w-full bg-background transition-transform duration-300 ease-in-out overflow-hidden md:hidden ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        } flex flex-col`}
       >
         <div className="flex items-center justify-between border-b p-2 md:hidden">
           <h2 className="text-base font-semibold">Menu</h2>
@@ -388,25 +402,19 @@ export default function AppPage() {
       {/* Main Post Area */}
       <div className="flex-1 flex flex-col min-w-0 h-screen">
         {/* Top Bar with Menu Toggle */}
-        <div className="border-b bg-background p-2 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              className="h-10 w-10"
-            >
-              {isSidebarOpen ? (
-                <X className="h-5 w-5" />
-              ) : (
-                <Menu className="h-5 w-5" />
-              )}
-            </Button>
-            <h1 className="text-lg font-semibold">Poster AI</h1>
-          </div>
-          <div className="flex items-center gap-2">
-            <UserButton />
-          </div>
+        <div className="bg-background p-2 flex items-center gap-2 shrink-0">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+            className="h-10 w-10"
+          >
+            {isSidebarOpen ? (
+              <X className="h-5 w-5" />
+            ) : (
+              <Menu className="h-5 w-5" />
+            )}
+          </Button>
         </div>
 
         {/* Posts Area */}

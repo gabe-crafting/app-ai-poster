@@ -13,12 +13,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Trash2, Plus, Save, X, Edit } from 'lucide-react';
+import { Trash2, Plus, Save, X, Edit, Mic, MicOff, Square } from 'lucide-react';
 import US from 'country-flag-icons/react/3x2/US';
 import RO from 'country-flag-icons/react/3x2/RO';
 import DE from 'country-flag-icons/react/3x2/DE';
 import FR from 'country-flag-icons/react/3x2/FR';
 import { ImprovementOption } from '@/lib/types';
+import { useWhisperTranscription } from '@/hooks/useWhisperTranscription';
 
 interface SettingsPanelProps {
   selectedAgent: string;
@@ -55,6 +56,30 @@ export function SettingsPanel({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editInstruction, setEditInstruction] = useState('');
+
+  const {
+    isRecording: isCustomRecording,
+    isProcessing: isCustomProcessing,
+    startRecording: startCustomRecording,
+    stopRecording: stopCustomRecording,
+  } = useWhisperTranscription({
+    onTranscription: (text) => {
+      if (!text.trim()) return;
+      setCustomInstruction((prev) => `${prev}${text}`);
+    },
+  });
+
+  const {
+    isRecording: isEditRecording,
+    isProcessing: isEditProcessing,
+    startRecording: startEditRecording,
+    stopRecording: stopEditRecording,
+  } = useWhisperTranscription({
+    onTranscription: (text) => {
+      if (!text.trim()) return;
+      setEditInstruction((prev) => `${prev}${text}`);
+    },
+  });
 
   const handleSaveCustomOption = () => {
     if (customTitle.trim() && customInstruction.trim()) {
@@ -238,26 +263,40 @@ export function SettingsPanel({
                   className="min-h-[60px] resize-none"
                   rows={3}
                 />
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-wrap">
                   <Button
                     type="button"
-                    size="sm"
+                    size="icon"
                     onClick={handleSaveEdit}
                     disabled={!editTitle.trim() || !editInstruction.trim()}
-                    className="flex-1 gap-2"
+                    className="h-9 w-9"
                   >
                     <Save className="h-4 w-4" />
-                    Save
                   </Button>
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
+                    size="icon"
                     onClick={handleCancelEdit}
-                    className="flex-1 gap-2"
+                    className="h-9 w-9"
                   >
                     <X className="h-4 w-4" />
-                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant={isEditRecording ? 'destructive' : 'outline'}
+                    onClick={isEditRecording ? stopEditRecording : startEditRecording}
+                    disabled={isEditProcessing}
+                    className="h-9 w-9"
+                  >
+                    {isEditRecording ? (
+                      <Square className="h-4 w-4" />
+                    ) : isEditProcessing ? (
+                      <MicOff className="h-4 w-4" />
+                    ) : (
+                      <Mic className="h-4 w-4" />
+                    )}
                   </Button>
                 </div>
               </div>
@@ -330,26 +369,40 @@ export function SettingsPanel({
                 className="min-h-[60px] resize-none"
                 rows={3}
               />
-              <div className="flex gap-2">
+              <div className="flex gap-2 flex-wrap">
                 <Button
                   type="button"
-                  size="sm"
+                  size="icon"
                   onClick={handleSaveCustomOption}
                   disabled={!customTitle.trim() || !customInstruction.trim()}
-                  className="flex-1 gap-2"
+                  className="h-9 w-9"
                 >
                   <Save className="h-4 w-4" />
-                  Save
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
+                  size="icon"
                   onClick={handleCancel}
-                  className="flex-1 gap-2"
+                  className="h-9 w-9"
                 >
                   <X className="h-4 w-4" />
-                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant={isCustomRecording ? 'destructive' : 'outline'}
+                  onClick={isCustomRecording ? stopCustomRecording : startCustomRecording}
+                  disabled={isCustomProcessing}
+                  className="h-9 w-9"
+                >
+                  {isCustomRecording ? (
+                    <Square className="h-4 w-4" />
+                  ) : isCustomProcessing ? (
+                    <MicOff className="h-4 w-4" />
+                  ) : (
+                    <Mic className="h-4 w-4" />
+                  )}
                 </Button>
               </div>
             </div>
