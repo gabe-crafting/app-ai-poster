@@ -14,7 +14,7 @@ import { ResponseCard } from '@/components/ResponseCard';
 import { useWhisperTranscription } from '@/hooks/useWhisperTranscription';
 
 export default function AppPage() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [reiteratingId, setReiteratingId] = useState<string | null>(null);
@@ -44,6 +44,15 @@ export default function AppPage() {
       setSelectedConversationId(conversations[0].id);
     }
   }, [conversations, selectedConversationId]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mediaQuery = window.matchMedia('(min-width: 768px)');
+    const updateSidebarState = () => setIsSidebarOpen(mediaQuery.matches);
+    updateSidebarState();
+    mediaQuery.addEventListener('change', updateSidebarState);
+    return () => mediaQuery.removeEventListener('change', updateSidebarState);
+  }, []);
 
   // Settings state
   const [selectedAgent, setSelectedAgent] = useState('chatgpt');
@@ -259,81 +268,120 @@ export default function AppPage() {
     }
   };
 
+  const sidebarContent = (
+    <div className="flex h-full w-full flex-col bg-background">
+      {/* Sidebar Header */}
+      <div className="border-b p-2">
+        <Button
+          variant="outline"
+          className="w-full justify-start gap-2"
+          onClick={handleNewConversation}
+        >
+          <Plus className="h-4 w-4" />
+          New Conversation
+        </Button>
+      </div>
+
+      {/* Conversation History */}
+      <div className="flex-1 space-y-1 overflow-y-auto p-2">
+        {conversations && conversations.length > 0 ? (
+          conversations.map((conv) => (
+            <div
+              key={conv.id}
+              className={`group relative cursor-pointer rounded-md p-2 transition-colors ${
+                selectedConversationId === conv.id
+                  ? 'border border-primary/20 bg-primary/10'
+                  : 'hover:bg-muted'
+              }`}
+              onClick={() => {
+                setSelectedConversationId(conv.id);
+                if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                  setIsSidebarOpen(false);
+                }
+              }}
+            >
+              <div className="pr-8">
+                <div className="text-sm font-medium truncate">{conv.title}</div>
+                <div className="text-xs text-muted-foreground">
+                  {new Date(conv.updatedAt).toLocaleDateString()}
+                </div>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="absolute top-1 right-1 h-6 w-6 opacity-0 transition-opacity group-hover:opacity-100"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleDeleteConversation(conv.id);
+                }}
+              >
+                <X className="h-3 w-3" />
+              </Button>
+            </div>
+          ))
+        ) : (
+          <div className="py-4 text-center text-sm text-muted-foreground">
+            No conversations yet
+          </div>
+        )}
+      </div>
+
+      {/* Settings Panel */}
+      <SettingsPanel
+        selectedAgent={selectedAgent}
+        setSelectedAgent={setSelectedAgent}
+        selectedLanguage={selectedLanguage}
+        setSelectedLanguage={setSelectedLanguage}
+        limitPost={limitPost}
+        setLimitPost={setLimitPost}
+        characterLimit={characterLimit}
+        setCharacterLimit={setCharacterLimit}
+        improvementOptions={improvementOptions}
+        updateOption={updateOption}
+        addCustomOption={addCustomOption}
+        deleteOption={deleteOption}
+      />
+    </div>
+  );
+
   return (
     <div className="flex h-screen bg-background overflow-hidden">
-      {/* Left Sidebar - Poster AI Style */}
+      {/* Sidebar */}
+      {isSidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 backdrop-blur-sm md:hidden"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
       <div
-        className={`${
-          isSidebarOpen ? 'w-[260px]' : 'w-0'
-        } transition-all duration-300 ease-in-out overflow-hidden border-r bg-background shrink-0`}
+        className={`fixed inset-y-0 left-0 z-40 w-full bg-background transition-transform duration-300 ease-in-out md:hidden ${
+          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
       >
-        <div className="flex flex-col h-full w-[260px]">
-          {/* Sidebar Header */}
-          <div className="p-2 border-b">
-            <Button
-              variant="outline"
-              className="w-full justify-start gap-2"
-              onClick={handleNewConversation}
-            >
-              <Plus className="h-4 w-4" />
-              New Conversation
-            </Button>
-          </div>
-
-          {/* Conversation History */}
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
-            {conversations && conversations.length > 0 ? (
-              conversations.map((conv) => (
-                <div
-                  key={conv.id}
-                  className={`group relative p-2 rounded-md cursor-pointer transition-colors ${
-                    selectedConversationId === conv.id
-                      ? 'bg-primary/10 border border-primary/20'
-                      : 'hover:bg-muted'
-                  }`}
-                  onClick={() => setSelectedConversationId(conv.id)}
-                >
-                  <div className="pr-8">
-                    <div className="text-sm font-medium truncate">{conv.title}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {new Date(conv.updatedAt).toLocaleDateString()}
-                    </div>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteConversation(conv.id);
-                    }}
-                  >
-                    <X className="h-3 w-3" />
-                  </Button>
-                </div>
-              ))
-            ) : (
-              <div className="text-sm text-muted-foreground text-center py-4">
-                No conversations yet
-              </div>
-            )}
-          </div>
-
-          {/* Settings Panel */}
-          <SettingsPanel
-            selectedAgent={selectedAgent}
-            setSelectedAgent={setSelectedAgent}
-            selectedLanguage={selectedLanguage}
-            setSelectedLanguage={setSelectedLanguage}
-            limitPost={limitPost}
-            setLimitPost={setLimitPost}
-            characterLimit={characterLimit}
-            setCharacterLimit={setCharacterLimit}
-            improvementOptions={improvementOptions}
-            updateOption={updateOption}
-            addCustomOption={addCustomOption}
-            deleteOption={deleteOption}
-          />
+        <div className="flex items-center justify-between border-b p-2 md:hidden">
+          <h2 className="text-base font-semibold">Menu</h2>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setIsSidebarOpen(false)}
+            className="h-9 w-9"
+          >
+            <X className="h-5 w-5" />
+          </Button>
+        </div>
+        {sidebarContent}
+      </div>
+      <div
+        className={`hidden h-full shrink-0 overflow-hidden transition-[width] duration-300 md:flex ${
+          isSidebarOpen ? 'w-[260px] border-r bg-background' : 'w-0'
+        }`}
+      >
+        <div
+          className={`h-full w-[260px] ${
+            isSidebarOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+          }`}
+        >
+          {sidebarContent}
         </div>
       </div>
 
