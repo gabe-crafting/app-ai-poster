@@ -19,6 +19,7 @@ export default function AppPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [reiteratingId, setReiteratingId] = useState<string | null>(null);
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
+  const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null);
   
   // Load conversations from database
   const conversations = useQuery(api.conversations.listForUser);
@@ -371,6 +372,29 @@ export default function AppPage() {
         className={`fixed inset-y-0 left-0 z-40 w-full bg-background transition-transform duration-300 ease-in-out overflow-hidden md:hidden ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         } flex flex-col`}
+        onTouchStart={(e) => {
+          if (typeof window !== 'undefined' && window.innerWidth < 768 && isSidebarOpen) {
+            const touch = e.touches[0];
+            setTouchStart({ x: touch.clientX, y: touch.clientY });
+          }
+        }}
+        onTouchEnd={(e) => {
+          if (typeof window !== 'undefined' && window.innerWidth >= 768) return;
+          if (!touchStart || !isSidebarOpen) return;
+          
+          const touch = e.changedTouches[0];
+          const deltaX = touch.clientX - touchStart.x;
+          const deltaY = touch.clientY - touchStart.y;
+          const absDeltaX = Math.abs(deltaX);
+          const absDeltaY = Math.abs(deltaY);
+          
+          // Swipe left to close (only when sidebar is open)
+          if (absDeltaX > absDeltaY && absDeltaX > 50 && deltaX < 0) {
+            setIsSidebarOpen(false);
+          }
+          
+          setTouchStart(null);
+        }}
       >
         <div className="flex items-center justify-between border-b p-2 md:hidden">
           <h2 className="text-base font-semibold">Menu</h2>
@@ -400,7 +424,38 @@ export default function AppPage() {
       </div>
 
       {/* Main Post Area */}
-      <div className="flex-1 flex flex-col min-w-0 h-screen">
+      <div 
+        className="flex-1 flex flex-col min-w-0 h-screen"
+        onTouchStart={(e) => {
+          if (typeof window !== 'undefined' && window.innerWidth < 768) {
+            const touch = e.touches[0];
+            setTouchStart({ x: touch.clientX, y: touch.clientY });
+          }
+        }}
+        onTouchEnd={(e) => {
+          if (typeof window !== 'undefined' && window.innerWidth >= 768) return;
+          if (!touchStart) return;
+          
+          const touch = e.changedTouches[0];
+          const deltaX = touch.clientX - touchStart.x;
+          const deltaY = touch.clientY - touchStart.y;
+          const absDeltaX = Math.abs(deltaX);
+          const absDeltaY = Math.abs(deltaY);
+          
+          // Only trigger if horizontal swipe is more significant than vertical
+          if (absDeltaX > absDeltaY && absDeltaX > 50) {
+            if (deltaX > 0 && !isSidebarOpen) {
+              // Swipe right - open sidebar
+              setIsSidebarOpen(true);
+            } else if (deltaX < 0 && isSidebarOpen) {
+              // Swipe left - close sidebar
+              setIsSidebarOpen(false);
+            }
+          }
+          
+          setTouchStart(null);
+        }}
+      >
         {/* Top Bar with Menu Toggle */}
         <div className="bg-background p-2 flex items-center gap-2 shrink-0">
           <Button
