@@ -146,7 +146,7 @@ export default function AppPage() {
     try {
       const result = await generatePost({
         text,
-        agent: 'chatgpt',
+        agent: selectedAgent,
         language: selectedLanguage,
         limitPost,
         characterLimit: limitPost ? characterLimit : undefined,

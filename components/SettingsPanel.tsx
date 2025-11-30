@@ -138,7 +138,6 @@ export function SettingsPanel({
           <SelectContent>
             <SelectItem value="grok">Grok</SelectItem>
             <SelectItem value="chatgpt">ChatGPT</SelectItem>
-            <SelectItem value="deepseek">DeepSeek</SelectItem>
           </SelectContent>
         </Select>
       </div>

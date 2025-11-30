@@ -4,7 +4,7 @@ import { v } from "convex/values";
 export const generatePost = action({
   args: {
     text: v.string(),
-    agent: v.string(), // 'chatgpt' | 'grok' | others
+    agent: v.string(), // 'chatgpt' | 'grok'
     language: v.string(),
     limitPost: v.boolean(),
     characterLimit: v.optional(v.number()),
@@ -18,20 +18,32 @@ export const generatePost = action({
   handler: async (ctx, args) => {
     // Determine API configuration based on agent
     const isGrok = args.agent === "grok";
-    const apiKey = isGrok
-      ? process.env.XAI_API_KEY
-      : process.env.OPENAI_API_KEY;
-    const apiUrl = isGrok
-      ? "https://api.x.ai/v1/chat/completions"
-      : "https://api.openai.com/v1/chat/completions";
-    const model = isGrok ? "grok-3" : "gpt-4o-mini";
-    const apiName = isGrok ? "xAI" : "OpenAI";
+    
+    let apiKey: string | undefined;
+    let apiUrl: string;
+    let model: string;
+    let apiName: string;
+
+    if (isGrok) {
+      apiKey = process.env.XAI_API_KEY;
+      apiUrl = "https://api.x.ai/v1/chat/completions";
+      model = "grok-3";
+      apiName = "xAI";
+    } else {
+      // Default to OpenAI/ChatGPT
+      apiKey = process.env.OPENAI_API_KEY;
+      apiUrl = "https://api.openai.com/v1/chat/completions";
+      model = "gpt-4o-mini";
+      apiName = "OpenAI";
+    }
 
     if (!apiKey) {
-      throw new Error(
-        `Missing ${isGrok ? "XAI_API_KEY" : "OPENAI_API_KEY"}`
-      );
+      const envVarName = isGrok ? "XAI_API_KEY" : "OPENAI_API_KEY";
+      throw new Error(`Missing ${envVarName}`);
     }
+
+    // Trim whitespace from API key to prevent authentication issues
+    apiKey = apiKey.trim();
 
     const improvements = args.improvementOptions
       .map((o) => `- ${o.title}: ${o.instruction}`)
